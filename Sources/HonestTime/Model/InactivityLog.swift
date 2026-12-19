@@ -42,6 +42,13 @@ final class InactivityLog {
         ongoingSince = start
     }
 
+    /// Deletes all measured inactivity, including the file. Only used by "delete all data", never selectively.
+    func reset() {
+        periods = []
+        ongoingSince = nil
+        file.delete()
+    }
+
     // MARK: - Counting
 
     /// Counted inactive time within the given phases, limited to `interval`.

@@ -33,6 +33,30 @@ struct HeartbeatTests {
         #expect(heartbeat.tick(now: base.addingTimeInterval(3600)) == nil)
     }
 
+    @Test func ticksBetweenSleepAnnouncementAndWakeUpKeepTheSleepMarked() {
+        let heartbeat = Heartbeat(fileURL: temporaryFileURL())
+        _ = heartbeat.tick(now: base)
+        heartbeat.systemWillSleep(at: base.addingTimeInterval(1))
+        // The Mac takes a moment to actually sleep; the timer still fires.
+        #expect(heartbeat.tick(now: base.addingTimeInterval(2)) == nil)
+        // First tick after wake-up, before the wake-up notification arrives.
+        #expect(heartbeat.tick(now: base.addingTimeInterval(3600)) == nil)
+        heartbeat.systemDidWake()
+        #expect(heartbeat.tick(now: base.addingTimeInterval(3601)) == nil)
+        #expect(
+            heartbeat.tick(now: base.addingTimeInterval(3602 + Heartbeat.outageThreshold)) == base.addingTimeInterval(3601),
+            "a later gap without sleep is an outage again"
+        )
+    }
+
+    @Test func wakeUpNotificationBeforeTheFirstTickIsNoOutage() {
+        let heartbeat = Heartbeat(fileURL: temporaryFileURL())
+        _ = heartbeat.tick(now: base)
+        heartbeat.systemWillSleep(at: base.addingTimeInterval(1))
+        heartbeat.systemDidWake()
+        #expect(heartbeat.tick(now: base.addingTimeInterval(3600)) == nil)
+    }
+
     @Test func restartAfterSleepIsAnOutage() {
         let url = temporaryFileURL()
         let heartbeat = Heartbeat(fileURL: url)

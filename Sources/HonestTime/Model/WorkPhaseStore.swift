@@ -84,16 +84,37 @@ final class WorkPhaseStore {
 
     // MARK: - Editing
 
-    func updateStart(of id: WorkPhase.ID, to date: Date) {
+    // The time pickers edit the time of day only, so both updates take just the time of day of `date`.
+    // They keep three rules: start ≤ end ≤ now, a phase stays within the day it starts on, and an edge is
+    // not moved across a neighbouring phase, because overlapping phases would count the same time twice.
+
+    func updateStart(of id: WorkPhase.ID, to date: Date, now: Date = Date()) {
         guard let index = phases.firstIndex(where: { $0.id == id }) else { return }
-        phases[index].start = min(date, phases[index].end ?? Date())
+        let phase = phases[index]
+        let previousEnd = phases.filter { $0.id != id }.compactMap(\.end).filter { $0 <= phase.start }.max()
+        let start = timeOfDay(of: date, onDayOf: phase.start)
+        phases[index].start = min(max(start, previousEnd ?? .distantPast), phase.end ?? now)
         save()
     }
 
-    func updateEnd(of id: WorkPhase.ID, to date: Date) {
-        guard let index = phases.firstIndex(where: { $0.id == id }), phases[index].end != nil else { return }
-        phases[index].end = max(date, phases[index].start)
+    /// `00:00` means the end of the phase's day. The picker's own date is no help there: it is the date of
+    /// the previous end, which already is the following day for a phase that was split at midnight.
+    func updateEnd(of id: WorkPhase.ID, to date: Date, now: Date = Date()) {
+        guard let index = phases.firstIndex(where: { $0.id == id }), let currentEnd = phases[index].end else { return }
+        let phase = phases[index]
+        let endOfDay = calendar.nextMidnight(after: phase.start)
+        let time = calendar.dateComponents([.hour, .minute], from: date)
+        let isMidnight = time.hour == 0 && time.minute == 0
+        let startsAtMidnight = phase.start == calendar.startOfDay(for: phase.start)
+        let end = isMidnight && !startsAtMidnight ? endOfDay : timeOfDay(of: date, onDayOf: phase.start)
+        let nextStart = phases.filter { $0.id != id && $0.start >= currentEnd }.map(\.start).min()
+        phases[index].end = max(min(end, endOfDay, nextStart ?? .distantFuture, now), phase.start)
         save()
+    }
+
+    private func timeOfDay(of date: Date, onDayOf day: Date) -> Date {
+        let time = calendar.dateComponents([.hour, .minute, .second], from: date)
+        return calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0, of: day) ?? date
     }
 
     func deletePhase(id: WorkPhase.ID) {
@@ -119,6 +140,12 @@ final class WorkPhaseStore {
     }
 
     // MARK: - Persistence
+
+    /// Deletes all work phases, including the file.
+    func reset() {
+        phases = []
+        file.delete()
+    }
 
     private func save() {
         file.save(phases)

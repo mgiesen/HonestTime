@@ -1,6 +1,7 @@
+import AppKit
 import SwiftUI
 
-/// User settings: weekly working time, menu bar icon, inactivity detection, work links and data export.
+/// User settings: weekly working time, menu bar icon, inactivity detection, work links, update hints and data export.
 struct SettingsView: View {
     let stores: AppStores
 
@@ -8,6 +9,14 @@ struct SettingsView: View {
     private var linkStore: WorkLinkStore { stores.links }
 
     private var thresholdMinutes: Int { Int(InactivityPromptController.threshold / 60) }
+
+    private func setStartsAtLogin(_ enabled: Bool) {
+        do {
+            try stores.loginItem.setEnabled(enabled)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
 
     /// Choosing "Eigenes SVG" without a stored SVG asks for a file first; cancelling keeps the current icon.
     private var iconSelection: Binding<MenuBarIcon> {
@@ -26,6 +35,29 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Toggle(
+                    "Beim Anmelden starten",
+                    isOn: Binding(get: { stores.loginItem.isEnabled }, set: { setStartsAtLogin($0) })
+                )
+                if stores.loginItem.requiresApproval {
+                    HStack {
+                        Label("Muss in den Systemeinstellungen erlaubt werden.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Anmeldeobjekte öffnen …") {
+                            stores.loginItem.openSystemSettings()
+                        }
+                    }
+                }
+            } header: {
+                Text("Start")
+            } footer: {
+                Text("HonestTime startet automatisch nach dem Anmelden am Mac. Am zuverlässigsten, wenn die App im Programme-Ordner liegt.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
             Section {
                 Stepper(
                     value: Binding(get: { settings.weeklyWorkHours }, set: { settings.setWeeklyWorkHours($0) }),
@@ -111,19 +143,44 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Alle Daten exportieren …") {
-                    DataExportPanel.run(stores: stores)
+                Toggle(
+                    "Auf neue Versionen hinweisen",
+                    isOn: Binding(get: { settings.checksForUpdates }, set: { settings.setChecksForUpdates($0) })
+                )
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("HonestTime fragt beim Start und danach einmal täglich bei GitHub nach der neuesten Version; dabei werden keine Daten übertragen. Ausgeschaltet stellt HonestTime keine Netzwerkverbindung her.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                HStack {
+                    Button("Alle Daten exportieren …") {
+                        DataExportPanel.run(stores: stores)
+                    }
+                    Spacer()
+                    Button("Alle Daten entfernen …", role: .destructive) {
+                        DataResetPanel.run(stores: stores)
+                    }
+                    .foregroundStyle(.red)
                 }
             } header: {
                 Text("Daten")
             } footer: {
-                Text("Exportiert alle Arbeitsphasen und die gemessene Inaktivität als Excel-Datei (.xlsx) zur eigenen Auswertung.")
+                Text("Export: alle Arbeitsphasen und die gemessene Inaktivität als Excel-Datei (.xlsx). Entfernen: setzt HonestTime vollständig zurück, nach Rückfrage.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Einstellungen")
+        // The user may change login items in System Settings meanwhile.
+        .onAppear { stores.loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            stores.loginItem.refresh()
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 WorkPhaseToggleButton(store: stores.phases)
@@ -137,7 +194,7 @@ private struct WorkLinkRow: View {
     let store: WorkLinkStore
 
     var body: some View {
-        HStack {
+        HStack(spacing: 16) {
             TextField(
                 "Bezeichnung",
                 text: Binding(get: { link.label }, set: { store.updateLabel(of: link.id, to: $0) }),
@@ -151,6 +208,9 @@ private struct WorkLinkRow: View {
                 prompt: Text("https://…")
             )
             .labelsHidden()
+            // Long addresses end with "…" instead of being cut off right at the trash button.
+            .lineLimit(1)
+            .truncationMode(.tail)
 
             Button {
                 store.deleteLink(id: link.id)

@@ -8,6 +8,7 @@ final class CockpitModel {
     enum Section: String, CaseIterable, Identifiable, Hashable {
         case overview
         case settings
+        case about
 
         var id: Self { self }
 
@@ -15,6 +16,7 @@ final class CockpitModel {
             switch self {
             case .overview: "Übersicht"
             case .settings: "Einstellungen"
+            case .about: "Über"
             }
         }
 
@@ -22,6 +24,7 @@ final class CockpitModel {
             switch self {
             case .overview: "chart.bar.xaxis"
             case .settings: "gearshape"
+            case .about: "info.circle"
             }
         }
     }

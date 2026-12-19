@@ -19,6 +19,9 @@ final class Heartbeat {
     /// Sleep only excuses a gap within the same process. A new process after "sleep" means the Mac
     /// restarted or lost power while asleep.
     private var hasTickedInThisProcess = false
+    /// From the sleep announcement until the wake-up. Ticks can still arrive after the announcement (the Mac
+    /// takes a moment to actually sleep) and before the wake-up notification; they must not unmark the sleep.
+    private var isSleepAnnounced = false
 
     nonisolated static let defaultFileURL: URL = AppDirectories.applicationSupport
         .appending(path: "heartbeat.json", directoryHint: .notDirectory)
@@ -33,12 +36,24 @@ final class Heartbeat {
     func tick(now: Date = Date()) -> Date? {
         let outageStart = detectOutage(now: now)
         hasTickedInThisProcess = true
-        record(State(lastTick: now, isAsleep: false))
+        record(State(lastTick: now, isAsleep: isSleepAnnounced))
         return outageStart
     }
 
     func systemWillSleep(at now: Date = Date()) {
+        isSleepAnnounced = true
         record(State(lastTick: now, isAsleep: true))
+    }
+
+    /// The recorded state stays "asleep" until the next tick, which then sees the gap as sleep.
+    func systemDidWake() {
+        isSleepAnnounced = false
+    }
+
+    /// Forgets the last tick; the next tick starts fresh without outage.
+    func reset() {
+        state = nil
+        file.delete()
     }
 
     private func detectOutage(now: Date) -> Date? {

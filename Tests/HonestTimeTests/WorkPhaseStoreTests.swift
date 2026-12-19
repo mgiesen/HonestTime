@@ -62,6 +62,58 @@ struct WorkPhaseStoreTests {
         #expect(store.phases[0].end == store.phases[0].start)
     }
 
+    @Test func endOfAPhaseSplitAtMidnightIsEditedOnItsOwnDay() {
+        let store = WorkPhaseStore(fileURL: temporaryFileURL())
+        store.startPhase(at: date(dayOffset: -2, 22))
+        store.splitRunningPhaseAtMidnight(now: date(dayOffset: -1, 1))
+        store.stopPhase(at: date(dayOffset: -1, 1))
+        let id = store.phases[0].id
+        #expect(store.phases[0].end == date(dayOffset: -1, 0))
+
+        // The time picker keeps the date of the previous end, here the day after the phase's day.
+        store.updateEnd(of: id, to: date(dayOffset: -1, 23, 30))
+        #expect(store.phases[0].end == date(dayOffset: -2, 23, 30))
+
+        store.updateEnd(of: id, to: date(dayOffset: -2, 0))
+        #expect(store.phases[0].end == date(dayOffset: -1, 0), "00:00 is the end of the phase's day")
+
+        store.updateEnd(of: id, to: date(dayOffset: -2, 21))
+        #expect(store.phases[0].end == store.phases[0].start, "a time before the start is no end of the day")
+    }
+
+    @Test func editingDoesNotMakePhasesOverlap() {
+        let store = WorkPhaseStore(fileURL: temporaryFileURL())
+        store.startPhase(at: date(dayOffset: -1, 8))
+        store.stopPhase(at: date(dayOffset: -1, 10))
+        store.startPhase(at: date(dayOffset: -1, 10, 30))
+        store.stopPhase(at: date(dayOffset: -1, 12))
+        let (first, second) = (store.phases[0].id, store.phases[1].id)
+
+        store.updateStart(of: second, to: date(dayOffset: -1, 9, 30))
+        #expect(store.phases[1].start == date(dayOffset: -1, 10))
+
+        store.updateEnd(of: first, to: date(dayOffset: -1, 11))
+        #expect(store.phases[0].end == date(dayOffset: -1, 10))
+
+        let day = DateInterval(start: date(dayOffset: -1, 0), end: date(0))
+        #expect(store.totalDuration(in: day, at: Date()) == 4 * 3600)
+    }
+
+    @Test func endCannotBeMovedIntoTheFutureOrPastARunningPhase() {
+        let store = WorkPhaseStore(fileURL: temporaryFileURL())
+        store.startPhase(at: date(8))
+        store.stopPhase(at: date(10))
+        let id = store.phases[0].id
+
+        store.updateEnd(of: id, to: date(15), now: date(12))
+        #expect(store.phases[0].end == date(12))
+
+        store.updateEnd(of: id, to: date(10), now: date(12))
+        store.startPhase(at: date(11))
+        store.updateEnd(of: id, to: date(11, 30), now: date(12))
+        #expect(store.phases[0].end == date(11))
+    }
+
     @Test func phasesArePersistedAndReloaded() {
         let url = temporaryFileURL()
         let store = WorkPhaseStore(fileURL: url)

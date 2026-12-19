@@ -10,6 +10,15 @@ struct DataExportTests {
         #expect(XLSXWriter.serial(Date(timeIntervalSince1970: 43_200), timeZone: gmt) == 25_569.5)
     }
 
+    @Test func suggestedFileNameUsesTheLocalDate() throws {
+        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = berlin
+        // Half past midnight in Berlin is still the day before in GMT.
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 0, minute: 30)))
+        #expect(DataExport.suggestedFileName(now: now, timeZone: berlin) == "HonestTime-Export-2026-12-17.xlsx")
+    }
+
     @Test func columnNames() {
         #expect(XLSXWriter.columnName(0) == "A")
         #expect(XLSXWriter.columnName(25) == "Z")

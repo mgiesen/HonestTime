@@ -45,6 +45,13 @@ struct MenuBarIconTests {
         #expect(image.isTemplate)
     }
 
+    @Test func choosingTheStoredFileItselfKeepsIt() throws {
+        let destination = temporaryFileURL("icon.svg")
+        try CustomMenuBarIcon.install(from: writeFile(squareSVG, name: "square.svg"), to: destination)
+        try CustomMenuBarIcon.install(from: destination, to: destination)
+        #expect(CustomMenuBarIcon.load(from: destination) != nil)
+    }
+
     @Test func wideSVGKeepsItsAspectRatioAndReplacesThePreviousOne() throws {
         let destination = temporaryFileURL("icon.svg")
         try CustomMenuBarIcon.install(from: writeFile(squareSVG, name: "square.svg"), to: destination)

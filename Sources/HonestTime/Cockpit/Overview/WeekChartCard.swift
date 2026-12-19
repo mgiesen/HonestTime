@@ -22,7 +22,7 @@ struct WeekChartCard: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Spacer()
-                DayNavigationControls(inspector: inspector)
+                DayNavigationControls(inspector: inspector, now: now)
             }
 
             Chart {
@@ -84,6 +84,8 @@ struct WeekChartCard: View {
 /// Previous day, today, next day.
 struct DayNavigationControls: View {
     let inspector: DayInspectorModel
+    /// Passed in, so that the buttons are re-evaluated when the day changes.
+    let now: Date
 
     var body: some View {
         ControlGroup {
@@ -98,7 +100,7 @@ struct DayNavigationControls: View {
                 inspector.showToday()
             }
             .help("Zum heutigen Tag")
-            .disabled(inspector.isTodaySelected)
+            .disabled(inspector.isTodaySelected(now: now))
 
             Button {
                 inspector.showNextDay()
@@ -106,7 +108,7 @@ struct DayNavigationControls: View {
                 Label("Nächster Tag", systemImage: "chevron.right")
             }
             .help("Nächster Tag")
-            .disabled(inspector.isTodaySelected)
+            .disabled(inspector.isTodaySelected(now: now))
         }
         .labelStyle(.iconOnly)
         .fixedSize()

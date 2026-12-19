@@ -8,18 +8,24 @@ final class AppStores {
     let links: WorkLinkStore
     let settings: AppSettings
     let heartbeat: Heartbeat
+    let loginItem: LoginItem
+    let updates: UpdateChecker
 
     init(
         phases: WorkPhaseStore = WorkPhaseStore(),
         inactivity: InactivityLog = InactivityLog(),
         links: WorkLinkStore = WorkLinkStore(),
         settings: AppSettings = AppSettings(),
-        heartbeat: Heartbeat = Heartbeat()
+        heartbeat: Heartbeat = Heartbeat(),
+        loginItem: LoginItem = LoginItem(),
+        updates: UpdateChecker? = nil
     ) {
         self.phases = phases
         self.inactivity = inactivity
         self.links = links
         self.settings = settings
         self.heartbeat = heartbeat
+        self.loginItem = loginItem
+        self.updates = updates ?? UpdateChecker(isEnabled: { settings.checksForUpdates })
     }
 }

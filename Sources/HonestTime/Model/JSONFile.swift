@@ -43,6 +43,11 @@ struct JSONFile<Value: Codable> {
         }
     }
 
+    /// Removes the file; a missing file is fine.
+    func delete() {
+        try? FileManager.default.removeItem(at: url)
+    }
+
     private func moveAside() {
         let timestamp = Int(Date().timeIntervalSince1970)
         let backupURL = url.deletingPathExtension().appendingPathExtension("unreadable-\(timestamp).json")

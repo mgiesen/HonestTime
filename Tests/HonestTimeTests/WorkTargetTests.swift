@@ -27,6 +27,17 @@ struct WorkTargetTests {
         #expect(target.duration(in: interval(.month, 2026, 12, 17)) == 23 * 8 * 3600)
     }
 
+    @Test func weekTargetEqualsTheWeeklyHoursInEveryLocale() {
+        // Weekend per locale: Sunday only (India), Friday and Saturday (Saudi Arabia).
+        for identifier in ["en_IN", "ar_SA"] {
+            var calendar = calendar
+            calendar.locale = Locale(identifier: identifier)
+            let target = WorkTarget(weeklyHours: 40, calendar: calendar)
+            let week = calendar.interval(of: .weekOfYear, containing: calendar.date(from: DateComponents(year: 2026, month: 12, day: 17))!)
+            #expect(target.duration(in: week) == 40 * 3600, "\(identifier)")
+        }
+    }
+
     @Test func progressIsNilWithoutTarget() {
         #expect(target.progress(of: 3600, in: interval(.day, 2026, 12, 19)) == nil)
         #expect(target.progress(of: 4 * 3600, in: interval(.day, 2026, 12, 17)) == 0.5)

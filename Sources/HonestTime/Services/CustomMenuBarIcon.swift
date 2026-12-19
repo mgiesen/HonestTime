@@ -33,17 +33,22 @@ enum CustomMenuBarIcon {
         guard let image = NSImage(contentsOf: source), image.isValid, image.size.width > 0, image.size.height > 0 else {
             throw InstallError.unreadable
         }
-        let fileManager = FileManager.default
-        try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
-        }
-        try fileManager.copyItem(at: source, to: destination)
+        // Read first, then replace atomically: the previous icon survives a failed copy, and choosing the
+        // stored file itself does not delete it.
+        let data = try Data(contentsOf: source)
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: destination, options: .atomic)
+    }
+
+    static func delete(at url: URL = defaultFileURL) {
+        try? FileManager.default.removeItem(at: url)
     }
 
     /// The stored SVG scaled to menu bar height as template image, or `nil` if missing or unreadable.
     static func load(from url: URL = defaultFileURL) -> NSImage? {
-        guard let image = NSImage(contentsOf: url), image.isValid, image.size.height > 0 else { return nil }
+        guard let image = NSImage(contentsOf: url), image.isValid, image.size.width > 0, image.size.height > 0 else {
+            return nil
+        }
         let aspectRatio = image.size.width / image.size.height
         let width = min(height * aspectRatio, maximumWidth)
         image.size = NSSize(width: width, height: width / aspectRatio)

@@ -36,7 +36,13 @@ struct PhaseListCard: View {
                         phase: phase,
                         store: store,
                         inactivityLog: inactivityLog,
-                        isEditing: inspector.isEditingPhases
+                        isEditing: inspector.isEditingPhases,
+                        onDelete: {
+                            store.deletePhase(id: phase.id)
+                            if store.phases(on: inspector.selectedDay).isEmpty {
+                                inspector.endEditingPhases()
+                            }
+                        }
                     )
                     .padding(.vertical, 6)
                 }
@@ -51,6 +57,7 @@ struct WorkPhaseRow: View {
     let store: WorkPhaseStore
     let inactivityLog: InactivityLog
     let isEditing: Bool
+    let onDelete: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -75,9 +82,7 @@ struct WorkPhaseRow: View {
             }
 
             if isEditing {
-                Button {
-                    store.deletePhase(id: phase.id)
-                } label: {
+                Button(action: onDelete) {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.borderless)

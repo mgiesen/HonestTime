@@ -42,13 +42,17 @@ final class InactivityPromptController {
     private func showPrompt(interruptionStart: Date) {
         guard let button = statusItem.button else { return }
         pendingInterruptionStart = interruptionStart
-        popover.contentViewController = NSHostingController(
+        let hostingController = NSHostingController(
             rootView: InactivityPromptView(
                 interruptionStart: interruptionStart,
                 onConfirmInterruption: { [weak self] in self?.answer(wasInterrupted: true) },
                 onRejectInterruption: { [weak self] in self?.answer(wasInterrupted: false) }
             )
         )
+        // Without a known content size the popover is placed for a provisional height and ends up far below
+        // the menu bar item (measured: 180 pt gap); reporting the SwiftUI size keeps it attached.
+        hostingController.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = hostingController
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
@@ -82,8 +86,10 @@ private struct InactivityPromptView: View {
             HStack {
                 Spacer()
                 Button("Nein, weiterlaufen", action: onRejectInterruption)
-                Button("Ja, ab \(time) Uhr beenden", action: onConfirmInterruption)
+                    .fixedSize()
+                Button("Ja, beenden", action: onConfirmInterruption)
                     .keyboardShortcut(.defaultAction)
+                    .fixedSize()
             }
         }
         .padding()

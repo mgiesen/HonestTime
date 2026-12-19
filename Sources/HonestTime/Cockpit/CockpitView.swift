@@ -27,6 +27,8 @@ struct CockpitView: View {
                 )
             case .settings:
                 SettingsView(stores: stores)
+            case .about:
+                AboutView(phaseStore: stores.phases, updates: stores.updates)
             }
         }
         .toolbar {

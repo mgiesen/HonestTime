@@ -10,7 +10,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let linkStore: WorkLinkStore
     private let settings: AppSettings
     private let heartbeat: Heartbeat
-    private var sleepObserver: NSObjectProtocol?
+    private let updateChecker: UpdateChecker
+    private var sleepObservers: [NSObjectProtocol] = []
     private let cockpitWindowController: CockpitWindowController
     private let inactivityPromptController: InactivityPromptController
     private let activityMonitor: ActivityMonitor
@@ -24,6 +25,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         self.linkStore = stores.links
         self.settings = stores.settings
         self.heartbeat = stores.heartbeat
+        self.updateChecker = stores.updates
         self.activityMonitor = ActivityMonitor(log: stores.inactivity)
         self.cockpitWindowController = CockpitWindowController(stores: stores)
         self.inactivityPromptController = InactivityPromptController(
@@ -63,13 +65,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func observeSystemSleep() {
-        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.willSleepNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.heartbeat.systemWillSleep() }
-        }
+        let center = NSWorkspace.shared.notificationCenter
+        sleepObservers = [
+            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.heartbeat.systemWillSleep() }
+            },
+            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.heartbeat.systemDidWake() }
+            },
+        ]
     }
 
     private func rebuildContextMenu() {
@@ -96,6 +100,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
 
         contextMenu.addItem(makeItem("HonestTime öffnen", action: #selector(showCockpit)))
+        if case .available(let version) = updateChecker.status {
+            contextMenu.addItem(makeItem("Update auf Version \(version) verfügbar …", action: #selector(openReleases)))
+        }
 
         contextMenu.addItem(.separator())
         let quitItem = makeItem("HonestTime beenden", action: #selector(confirmQuit))
@@ -178,6 +185,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         cockpitWindowController.show()
     }
 
+    @objc private func openReleases() {
+        NSWorkspace.shared.open(AppInfo.releasesURL)
+    }
+
     // MARK: - Display
 
     private func updateIcon() {
@@ -213,5 +224,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         statusItem.button?.title = " " + (settings.showsSecondsInMenuBar
             ? DurationFormat.clock(total)
             : DurationFormat.compactClock(total))
+        updateChecker.checkIfDue(now: now)
     }
 }

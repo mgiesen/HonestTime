@@ -8,8 +8,10 @@ enum DataExport {
         try XLSXWriter.write(spreadsheet(stores: stores, now: now), to: url)
     }
 
-    static func suggestedFileName(now: Date = Date()) -> String {
-        "HonestTime-Export-\(now.formatted(.iso8601.year().month().day())).xlsx"
+    /// Named after the local date; the ISO 8601 format style alone would use the date in GMT.
+    static func suggestedFileName(now: Date = Date(), timeZone: TimeZone = .current) -> String {
+        let day = Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day().format(now)
+        return "HonestTime-Export-\(day).xlsx"
     }
 
     static func spreadsheet(stores: AppStores, now: Date) -> Spreadsheet {
